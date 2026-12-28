@@ -1,0 +1,27 @@
+{
+  "name": "videvlog",
+  "version": "0.0.0",
+  "description": "Devlog notes for vishota.com projects: a CLI for people and AI agents",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bin": {
+    "videvlog": "bin/videvlog.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vishota/videvlog.git"
+  },
+  "keywords": [
+    "devlog",
+    "changelog",
+    "vishota",
+    "cli",
+    "ai-agents"
+  ]
+}
