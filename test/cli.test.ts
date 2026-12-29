@@ -25,13 +25,16 @@ function site(answer: (seen: Seen) => { status: number; json: unknown } | { stat
   return { seen, fetchImpl }
 }
 
+/** the registry is offline in tests: the once-a-day update check stays silent and never reaches the network */
+const offline = async (): Promise<Response> => { throw new Error('offline in tests') }
+
 function io(extra: Partial<Parameters<typeof run>[1]> = {}) {
   const out: string[] = []
   const err: string[] = []
   // the CLI hands over whole screens; the tests look at lines. The config directory is an empty temporary one —
   // the key of the developer's own machine is never read; not via npx — setup never runs npm
   const root = mkdtempSync(join(tmpdir(), 'videvlog-'))
-  return { out, err, io: { out: (line: string) => out.push(...line.split('\n')), err: (line: string) => err.push(...line.split('\n')), env: { VIDEVOLOG_CONFIG_DIR: join(root, 'config') }, cwd: root, viaNpx: false, ...extra } as Parameters<typeof run>[1] }
+  return { out, err, io: { out: (line: string) => out.push(...line.split('\n')), err: (line: string) => err.push(...line.split('\n')), env: { VIDEVOLOG_CONFIG_DIR: join(root, 'config') }, cwd: root, viaNpx: false, registryFetch: offline, ...extra } as Parameters<typeof run>[1] }
 }
 
 const limits = { status: 200, json: { version_max: 30, body_max: 1000, body_soft_max: 500, per_day: 3 } }

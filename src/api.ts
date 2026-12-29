@@ -6,6 +6,8 @@ export interface SiteOptions {
   site: string
   /** tool key (Authorization: Bearer); endpoints of the tool need it, public ones do not */
   key?: string
+  /** the running version — goes to the site in x-videvlog-version: the site knows its minimum and refuses an old tool */
+  toolVersion?: string
   /** transport — tests pass a recording fake, so nothing reaches the real site */
   fetchImpl?: FetchLike
   /** request timeout, ms */
@@ -47,6 +49,7 @@ export async function call<T>(
         accept: 'application/json',
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         ...(options.key ? { authorization: `Bearer ${options.key}` } : {}),
+        ...(options.toolVersion ? { 'x-videvlog-version': options.toolVersion } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
