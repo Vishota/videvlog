@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+Setup in one command, an alias, and a guide that keeps notes to the point.
+
+- `setup`: saves the tool key where every later run finds it (`~/.config/videvlog/key`, readable by the owner only). Without arguments it asks for the key and waits — the typing is hidden on a terminal, the key is never printed. `setup -k <key>` does the same in one run (the site shows the ready command). The key is checked on the site before it is saved: one that is not accepted is not stored. The projects of the key are listed right after.
+- `setup` installs the tool globally (`npm i -g videvlog`) when it was started through npx; without the rights it warns and the key stays saved. `--no-global` skips the install.
+- Without a key the tool says how to run setup. The key saved by setup is used when there is no `--key-file` and no `VIDEVOLOG_KEY_FILE`.
+- Alias `vlog`: the second `bin` of the package — `videvlog` and `vlog` are the same command after a global install. (`npx vlog` is another package: a logger with that name.)
+- Guide: a note is only about the current version — no plans; no project name — the note is shown inside the project; English only. The usage screen and the guide tell how to install the tool for good.
+- Exit codes are unchanged.
+
 ## 0.1.0
 
 First working version.

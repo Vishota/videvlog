@@ -28,8 +28,10 @@ function site(answer: (seen: Seen) => { status: number; json: unknown } | { stat
 function io(extra: Partial<Parameters<typeof run>[1]> = {}) {
   const out: string[] = []
   const err: string[] = []
-  // the CLI hands over whole screens; the tests look at lines
-  return { out, err, io: { out: (line: string) => out.push(...line.split('\n')), err: (line: string) => err.push(...line.split('\n')), env: {}, cwd: mkdtempSync(join(tmpdir(), 'videvlog-')), ...extra } as Parameters<typeof run>[1] }
+  // the CLI hands over whole screens; the tests look at lines. The config directory is an empty temporary one —
+  // the key of the developer's own machine is never read; not via npx — setup never runs npm
+  const root = mkdtempSync(join(tmpdir(), 'videvlog-'))
+  return { out, err, io: { out: (line: string) => out.push(...line.split('\n')), err: (line: string) => err.push(...line.split('\n')), env: { VIDEVOLOG_CONFIG_DIR: join(root, 'config') }, cwd: root, viaNpx: false, ...extra } as Parameters<typeof run>[1] }
 }
 
 const limits = { status: 200, json: { version_max: 30, body_max: 1000, body_soft_max: 500, per_day: 3 } }
@@ -92,6 +94,11 @@ test('post: usage — no key, no project, empty text, a translation key; nothing
   const keyless = io({ fetchImpl })
   assert.equal(await run(['post', 'text', '-p', 'demo'], keyless.io), EXIT.usage)
   assert.match(keyless.err[0]!, /no tool key/)
+  // without a key the tool says how to run setup
+  assert.match(keyless.err.join('\n'), /start here: npx videvlog setup/)
+  assert.match(keyless.err.join('\n'), /npx videvlog setup -k <key>/)
+  // the message names the file of this machine (the config directory of the run)
+  assert.ok(keyless.err.join('\n').includes(`${keyless.io.env?.VIDEVOLOG_CONFIG_DIR}/key`))
   const noProject = io({ fetchImpl })
   assert.equal(await run(['post', 'text', '--key-file', keyFile], noProject.io), EXIT.usage)
   assert.match(noProject.err[0]!, /no project/)
@@ -156,8 +163,16 @@ test('guide, limits, usage, version: no key needed; usage is instant and offline
   assert.match(offline.out.join('\n'), /english   write notes in English/)
   const guide = io({ fetchImpl: async () => { throw new Error('offline') } })
   assert.equal(await run(['guide'], guide.io), EXIT.ok)
-  assert.match(guide.out.join('\n'), /LANGUAGE: ENGLISH/)
+  assert.match(guide.out.join('\n'), /LANGUAGE: ENGLISH ONLY/)
   assert.match(guide.out.join('\n'), /up to 1000 characters \(hard limit/)
+  // the three rules for agents: the current version only, no project name, the alias after a global install
+  assert.match(guide.out.join('\n'), /ONLY THE CURRENT VERSION/)
+  assert.match(guide.out.join('\n'), /no plans: "next", "coming soon", "roadmap" do not belong/)
+  assert.match(guide.out.join('\n'), /NO PROJECT NAME/)
+  assert.match(guide.out.join('\n'), /npm i -g videvlog.+and its alias `vlog`/)
+  assert.match(offline.out.join('\n'), /version   only about the current version/)
+  assert.match(offline.out.join('\n'), /no name   do not name the project/)
+  assert.match(offline.out.join('\n'), /setup \[-k <key>\]/)
   const { fetchImpl } = site(() => limits)
   const shown = io({ fetchImpl })
   assert.equal(await run(['limits'], shown.io), EXIT.ok)

@@ -1,6 +1,6 @@
 {
   "name": "videvlog",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Devlog notes for vishota.com projects: a CLI for people and AI agents",
   "license": "GPL-3.0-only",
   "author": "Vishota",
@@ -15,7 +15,8 @@
     "node": ">=20"
   },
   "bin": {
-    "videvlog": "bin/videvlog.js"
+    "videvlog": "bin/videvlog.js",
+    "vlog": "bin/videvlog.js"
   },
   "files": [
     "dist"
