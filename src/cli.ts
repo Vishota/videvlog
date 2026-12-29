@@ -1,11 +1,12 @@
 // The command layer. run() is pure towards the process: it takes argv, writes to the given streams and
 // returns the exit code — the tests call it directly; bin/videvlog.js only wires process streams to it.
 import { spawn } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { ApiError, call, type FetchLike, type SiteOptions } from './api.js'
 import { DEFAULT_SITE, loadConfig, normalizeSite, saveStoredKey, storedKeyFile, checkPastedKey } from './config.js'
 import { DEFAULT_LIMITS, type Limits } from './limits.js'
 import { GUIDE, SHORT_RULES } from './guide.js'
+import { UPDATE_HINT, updateCheckFile, warnIfOutdated } from './update.js'
 
 /** Keep in step with package.json (test/version.test.ts checks it). */
 export const VERSION = '0.2.0'
@@ -13,7 +14,7 @@ export const VERSION = '0.2.0'
 /** The short name of the same command: the second bin of the package, works after a global install. */
 export const ALIAS = 'vlog'
 
-export const EXIT = { ok: 0, usage: 1, key: 2, notFound: 3, invalid: 4, rate: 5, site: 6 } as const
+export const EXIT = { ok: 0, usage: 1, key: 2, notFound: 3, invalid: 4, rate: 5, site: 6, update: 7 } as const
 
 export interface Io {
   out: (line: string) => void
@@ -21,11 +22,14 @@ export interface Io {
   stdin?: () => Promise<string>
   /** one secret line for setup without -k; the default hides typing on a terminal and reads a pipe as is */
   readSecret?: () => Promise<string>
-  /** the global install setup attempts; the default runs npm. false — it did not work (no rights, no npm) */
-  installGlobal?: () => Promise<boolean>
+  /** the global install setup and update attempt (the version spec: the running one or latest); the default runs npm.
+   *  false — it did not work (no rights, no npm) */
+  installGlobal?: (spec: string) => Promise<boolean>
   /** the tool was started through npx, so setup installs it for good; the default looks it up in the process */
   viaNpx?: boolean
   fetchImpl?: FetchLike
+  /** transport to the npm registry for the once-a-day update check; tests pass a fake */
+  registryFetch?: FetchLike
   env?: NodeJS.ProcessEnv
   cwd?: string
 }
@@ -49,6 +53,7 @@ export const USAGE = `videvlog <command> [args]            the same command unde
   projects                                                       projects of the key and what is left today
   limits                                                         limits of a note (the site's numbers)
   guide                                                          the style guide and the rules
+  update                                                         install the newest version globally (through npx — nothing to update)
 
   -p, --project <slug>   project slug (or VIDEVOLOG_PROJECT, or videvlog.json in the repository)
       --site <url>       site address (default https://vishota.com)
@@ -59,7 +64,10 @@ export const USAGE = `videvlog <command> [args]            the same command unde
   -h, --help             this text
   -v, --version          tool version
 
-install for good: npm i -g videvlog — then videvlog and ${ALIAS} work in every terminal, without npx`
+install for good: npm i -g videvlog — then videvlog and ${ALIAS} work in every terminal, without npx
+
+the tool asks the npm registry once a day whether a newer version is out and says so on stderr;
+VIDEVOLOG_NO_UPDATE_CHECK=1 turns the check off`
 
 /** Letters outside Latin: Cyrillic, Arabic, Hebrew, CJK, and the like — the note is not in English. */
 const NON_LATIN = /[\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Devanagari}]/u
@@ -157,9 +165,10 @@ export function readHiddenLine(input: SecretInput = process.stdin): Promise<stri
 }
 
 /** npm i -g of this very version, quietly; false when it did not work — the caller says what to do instead. */
-function npmInstallGlobal(): Promise<boolean> {
+/** npm i -g videvlog@<spec>: setup pins the running version, update takes latest. */
+function npmInstallGlobal(spec: string): Promise<boolean> {
   return new Promise((resolve) => {
-    const child = spawn('npm', ['install', '-g', `videvlog@${VERSION}`], { stdio: 'ignore', shell: process.platform === 'win32' })
+    const child = spawn('npm', ['install', '-g', `videvlog@${spec}`], { stdio: 'ignore', shell: process.platform === 'win32' })
     const timer = setTimeout(() => child.kill(), 180_000)
     child.on('error', () => { clearTimeout(timer); resolve(false) })
     child.on('exit', (code) => { clearTimeout(timer); resolve(code === 0) })
@@ -177,11 +186,11 @@ async function limits(io: Io, site: string): Promise<{ limits: Limits; fromSite:
 }
 
 function ioWith(io: Io, site: string, key?: string | null): SiteOptions {
-  return { site, key: key ?? undefined, fetchImpl: io.fetchImpl }
+  return { site, key: key ?? undefined, fetchImpl: io.fetchImpl, toolVersion: VERSION }
 }
 
 const statusToExit = (status: number): number =>
-  status === 401 ? EXIT.key : status === 404 ? EXIT.notFound : status === 422 ? EXIT.invalid : status === 429 ? EXIT.rate : EXIT.site
+  status === 401 ? EXIT.key : status === 404 ? EXIT.notFound : status === 422 ? EXIT.invalid : status === 429 ? EXIT.rate : status === 426 ? EXIT.update : EXIT.site
 
 const KEY_WHERE = 'the key is created in the site settings ("Tool key for videvlog") and shown once, with the ready command'
 
@@ -259,9 +268,28 @@ Paste the key and press Enter. The input is hidden: nothing appears on the scree
     return EXIT.ok
   }
   io.err(`\ninstalling the tool globally: npm i -g videvlog@${VERSION} …`)
-  if (await (io.installGlobal ?? npmInstallGlobal)()) io.out(`installed globally — videvlog and ${ALIAS} work in a new terminal, without npx`)
+  if (await (io.installGlobal ?? npmInstallGlobal)(VERSION)) io.out(`installed globally — videvlog and ${ALIAS} work in a new terminal, without npx`)
   else io.err(`warning: the tool is not installed globally (no rights or no npm) — install it yourself: npm i -g videvlog
   the key is saved; npx videvlog works already`)
+  return EXIT.ok
+}
+
+/** `videvlog update`: the newest version globally — nothing runs on its own, the agent asked for it. */
+async function update(io: Io): Promise<number> {
+  if (io.viaNpx ?? startedViaNpx()) {
+    io.out(`this run is npx — npx videvlog@latest is the newest version by itself, nothing to update.
+  for ${ALIAS} in every terminal: npm i -g videvlog (or: npx videvlog@latest setup)`)
+    return EXIT.ok
+  }
+  io.err(`updating the global install: npm i -g videvlog@latest …`)
+  if (!(await (io.installGlobal ?? npmInstallGlobal)('latest'))) {
+    io.err(`error: the update did not work (no rights or no npm) — install it yourself:
+  ${UPDATE_HINT}`)
+    return EXIT.update
+  }
+  // the next run asks the registry afresh and sees the new version
+  try { rmSync(updateCheckFile(io.env), { force: true }) } catch { /* no cache — nothing to drop */ }
+  io.out(`ok — the newest videvlog is installed globally; this run still executes ${VERSION}, the next one is the new version.`)
   return EXIT.ok
 }
 
@@ -278,6 +306,9 @@ export async function run(argv: string[], io: Io): Promise<number> {
     return EXIT.ok
   }
   if (command === '-v' || command === '--version' || command === 'version') { io.out(VERSION); return EXIT.ok }
+  // everything below may take time anyway: once a day the tool asks the registry whether it is current (UD-137, card 297)
+  await warnIfOutdated(io, VERSION)
+  if (command === 'update') return update(io)
   if (command === 'guide') { io.out(GUIDE((await limits(io, safeSite(flags.site, io))).limits)); return EXIT.ok }
   if (command === 'limits') {
     const site = safeSite(flags.site, io)

@@ -33,12 +33,15 @@ function site(answer: (request: Seen) => { status: number; json: unknown } | { s
   return { seen, fetchImpl }
 }
 
+/** the registry is offline in tests: the once-a-day update check stays silent and never reaches the network */
+const offline = async (): Promise<Response> => { throw new Error('offline in tests') }
+
 function io(extra: Partial<Parameters<typeof run>[1]> = {}) {
   const out: string[] = []
   const err: string[] = []
   const root = mkdtempSync(join(tmpdir(), 'videvlog-setup-'))
   // not via npx by default: no install is attempted unless a test says so
-  return { out, err, env: { VIDEVOLOG_CONFIG_DIR: join(root, 'config') }, io: { out: (line: string) => out.push(...line.split('\n')), err: (line: string) => err.push(...line.split('\n')), env: { VIDEVOLOG_CONFIG_DIR: join(root, 'config') }, cwd: root, viaNpx: false, ...extra } as Parameters<typeof run>[1] }
+  return { out, err, env: { VIDEVOLOG_CONFIG_DIR: join(root, 'config') }, io: { out: (line: string) => out.push(...line.split('\n')), err: (line: string) => err.push(...line.split('\n')), env: { VIDEVOLOG_CONFIG_DIR: join(root, 'config') }, cwd: root, viaNpx: false, registryFetch: offline, ...extra } as Parameters<typeof run>[1] }
 }
 
 test('setup -k: the key is checked on the site, saved for the owner only, never printed; the projects follow', async () => {

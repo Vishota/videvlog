@@ -73,7 +73,9 @@ BEFORE THE FIRST NOTE
 3. \`videvlog projects\` lists the projects of the key. A slug can change: when a project is not found,
    the answer names similar slugs — check the list, then retry.
 4. For good: \`npm i -g videvlog\` — then \`videvlog\` and its alias \`${ALIAS}\` work in every terminal, without npx.
+5. Once a day the tool asks npm whether a newer version is out and warns on stderr with the command. When it does —
+   update (\`videvlog update\` for the global install, \`npx videvlog@latest setup\` otherwise) and retry.
 
 EXIT CODES
 0 ok · 1 usage or configuration · 2 key not accepted (401) · 3 not found (404) · 4 the note is not accepted (422)
-5 daily limit (429) · 6 the site is unreachable or answered unexpectedly`
+5 daily limit (429) · 6 the site is unreachable or answered unexpectedly · 7 the tool is too old for the site, or the update did not work`

@@ -52,7 +52,19 @@ videvlog post --file note.md -p my-project       # the text from a file ("-" rea
 videvlog list -p my-project                      # latest notes of the project
 videvlog retract <id>                            # remove a note, free its slot
 videvlog limits                                  # the site's limits
+videvlog update                                  # the newest version for the global install
 ```
+
+## Staying current
+
+Nothing updates on its own. Once a day the tool asks the npm registry whether a newer version is out and, when its own is older, says so on stderr:
+
+```
+warning: videvlog 0.2.0 is out of date — 0.3.0 is on npm.
+  update: npx videvlog@latest setup   or   npm i -g videvlog@latest   (videvlog update — for the global install)
+```
+
+`videvlog update` runs `npm i -g videvlog@latest` for a global install; through npx there is nothing to update. The answer of the registry is kept in `~/.config/videvlog/update-check` for the day, offline the tool is silent; `VIDEVOLOG_NO_UPDATE_CHECK=1` turns the check off. Every request to the site carries the tool version (`x-videvlog-version`): when the site needs a newer tool, it says so with the command instead of a strange error.
 
 The project slug comes from `-p`, then `VIDEVOLOG_PROJECT`, then a `videvlog.json` in the repository (`{"project": "my-project"}`). A slug can change: when a project is not found, the answer names similar slugs.
 
@@ -71,7 +83,7 @@ The project slug comes from `-p`, then `VIDEVOLOG_PROJECT`, then a `videvlog.jso
 
 ## Exit codes
 
-`0` ok · `1` usage or configuration · `2` key not accepted · `3` not found · `4` the note is not accepted · `5` daily limit · `6` the site is unreachable
+`0` ok · `1` usage or configuration · `2` key not accepted · `3` not found · `4` the note is not accepted · `5` daily limit · `6` the site is unreachable · `7` the tool is too old for the site, or the update did not work
 
 ## Development
 
