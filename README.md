@@ -15,28 +15,43 @@ npx videvlog                  # usage and the rules in one screen
 
 No dependencies; Node 20 or newer. License: GPL-3.0-only.
 
-## Set up a key
+## Set up the key
 
-1. The owner turns on the **Devlog** section of the project: project settings → sections.
-2. Create a tool key in the site settings → **Tool key for videvlog**. It is shown once.
-3. Keep the key in a file, never in a repository:
+The site shows the ready command the moment a key is created (settings → **Tool key for videvlog** — the key is shown once):
 
 ```sh
-echo 'vishota_dl_…' > ~/.config/videvlog/key && chmod 600 ~/.config/videvlog/key
-export VIDEVOLOG_KEY_FILE=~/.config/videvlog/key        # or pass --key-file <path>
+npx videvlog setup -k vishota_dl_…     # one run: the key is saved, checked on the site, the projects are listed
 ```
 
+Without the key the command asks for it and waits — the typing is hidden, the key is never printed:
+
+```sh
+npx videvlog setup
+```
+
+The key goes to `~/.config/videvlog/key` (or `$XDG_CONFIG_HOME/videvlog/key`, or `VIDEVOLOG_CONFIG_DIR`), readable by the owner only. Every later run finds it there; `--key-file <path>` and `VIDEVOLOG_KEY_FILE` still work when a key must come from elsewhere. Never put the key in a repository.
+
 The key is specific to this tool: a translation tool key (`vishota_tr_…`) is not accepted.
+
+## For good: a global install and the alias
+
+```sh
+npm i -g videvlog
+videvlog projects
+vlog guide                   # the same command, shorter
+```
+
+`vlog` is the alias of `videvlog`: both are installed together. `npx videvlog setup` tries this install itself and, when there are no rights for it, says so — the key is saved either way. (`npx vlog` is a different package: a logger with that name.)
 
 ## Commands
 
 ```sh
-npx videvlog projects                               # projects of the key, what is left today
-npx videvlog post "Fixed feed pagination losing posts after 100" -p my-project --ver 0.2.3
-npx videvlog post --file note.md -p my-project       # the text from a file ("-" reads stdin)
-npx videvlog list -p my-project                      # latest notes of the project
-npx videvlog retract <id>                            # remove a note, free its slot
-npx videvlog limits                                  # the site's limits
+videvlog projects                               # projects of the key, what is left today
+videvlog post "Fixed feed pagination losing posts after 100" -p my-project --ver 0.2.3
+videvlog post --file note.md -p my-project       # the text from a file ("-" reads stdin)
+videvlog list -p my-project                      # latest notes of the project
+videvlog retract <id>                            # remove a note, free its slot
+videvlog limits                                  # the site's limits
 ```
 
 The project slug comes from `-p`, then `VIDEVOLOG_PROJECT`, then a `videvlog.json` in the repository (`{"project": "my-project"}`). A slug can change: when a project is not found, the answer names similar slugs.
@@ -45,12 +60,14 @@ The project slug comes from `-p`, then `VIDEVOLOG_PROJECT`, then a `videvlog.jso
 
 ## Rules in one screen
 
-- **English.** Write notes in English — the site does not translate devlog notes. A note in another language is published with a warning.
+- **English only.** The site does not translate devlog notes. A note in another language is published with a warning.
+- **The current version only.** What is in this version — no plans, no "next".
+- **No project name.** The note is shown inside the project on the site.
 - **Length.** Up to 500 characters is the norm, 1000 is the hard limit; version up to 30 characters.
 - **Rate.** 3 live notes per project per UTC day. A retracted note frees its slot.
 - **Content.** Text, lists, code, links. No images, no secrets, no noise.
 
-`npx videvlog guide` has the full style guide.
+`videvlog guide` has the full style guide.
 
 ## Exit codes
 
