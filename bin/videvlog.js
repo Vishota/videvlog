@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// 0.0.0 holds the name on npm until the first version: the tool itself is still being built.
-console.log('videvlog 0.0.0 — not released yet.');
-console.log('The devlog section of vishota.com and this tool are in development.');
-process.exitCode = 1;
+// videvlog — devlog notes for vishota.com projects. The command layer is dist/cli.js (src/cli.ts).
+import { run } from '../dist/cli.js'
+
+const code = await run(process.argv.slice(2), {
+  out: (line) => console.log(line),
+  err: (line) => console.error(line),
+})
+process.exitCode = code
