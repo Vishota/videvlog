@@ -8,7 +8,7 @@ import { DEFAULT_LIMITS, type Limits } from './limits.js'
 import { GUIDE, SHORT_RULES } from './guide.js'
 import { UPDATE_HINT, updateCheckFile, warnIfOutdated } from './update.js'
 
-/** Keep in step with package.json (test/version.test.ts checks it). */
+/** Keep in step with package.json (test/package.test.ts checks it). */
 export const VERSION = '0.2.0'
 
 /** The short name of the same command: the second bin of the package, works after a global install. */
